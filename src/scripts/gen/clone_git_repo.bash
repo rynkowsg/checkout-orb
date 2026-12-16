@@ -23,10 +23,10 @@ if [ -z "${SHELL_GR_DIR:-}" ]; then
   SCRIPT_PATH="$([[ ! "${SCRIPT_PATH_1}" =~ /bash$ ]] && readlink -f "${SCRIPT_PATH_1}" || echo "")"
   SCRIPT_DIR="$([ -n "${SCRIPT_PATH}" ] && (cd "$(dirname "${SCRIPT_PATH}")" && pwd -P) || echo "")"
   ROOT_DIR="$([ -n "${SCRIPT_DIR}" ] && (cd "${SCRIPT_DIR}/../.." && pwd -P) || echo "/tmp")"
-  SHELL_GR_DIR="${ROOT_DIR}/.github_deps/rynkowsg/shell-gr@v0.9.0"
+  SHELL_GR_DIR="${ROOT_DIR}/.github_deps/rynkowsg/shell-gr@v0.9.1"
 fi
 # Library Sourcing
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.0/lib/color.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/color.bash
 # source "${SHELL_GR_DIR}/lib/color.bash" # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
@@ -51,7 +51,7 @@ is_color() {
   esac
 }
 # source "${SHELL_GR_DIR}/lib/color.bash" # END
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.0/lib/circleci.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/circleci.bash
 # source "${SHELL_GR_DIR}/lib/circleci.bash" # fix_home_in_old_images, print_common_debug_info # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
@@ -103,7 +103,7 @@ print_common_debug_info() {
   printf "%s\n" ""
 }
 # source "${SHELL_GR_DIR}/lib/circleci.bash" # fix_home_in_old_images, print_common_debug_info # END
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.0/lib/git_checkout_advanced.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/git_checkout_advanced.bash
 # source "${SHELL_GR_DIR}/lib/git_checkout_advanced.bash" # git_checkout_advanced # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
@@ -175,8 +175,22 @@ _git_deepen_upstream() {
   printf "%s %s\n" "${upstream_remote}" "${upstream_remote_ref}:${upstream_tracking_ref}"
 }
 
+# Succeeds when some commit of HEAD since the given commit is on the shallow
+# boundary, so its parents are not fetched yet.
+# $1 - commit, e.g. the commit of a tag
+_git_deepen_cut_since() {
+  local -r since="${1}"
+  [ "$(git rev-parse --is-shallow-repository)" = "true" ] || return 1
+  # grep reads all its input, so rev-list never gets SIGPIPE under pipefail.
+  git rev-list HEAD --not "${since}" \
+    | grep -F -x -f "$(git rev-parse --git-path shallow)" >/dev/null
+}
+
 # Deepens a shallow repo until the history of HEAD reaches a tag whose name
-# matches a regex, then fetches the matching tags found in that history.
+# matches a regex, and until every commit since that tag is fetched, then
+# fetches the matching tags found in that history. --deepen counts commits from
+# the tip, so a branch merged since the tag can still be cut off when the tag
+# shows up. Tools like GitVersion count every commit since the tag.
 # Each round deepens twice as much as the one before. When no matching tag
 # shows up within these rounds, or the remote has none, it fetches the full
 # history. A repo with the full history is not deepened, but it still gets the
@@ -250,14 +264,17 @@ git_deepen_to_tag() {
 
   local step=10
   local round=0
+  local found_sha
   local -a found_names found_refspecs names
   while true; do
+    found_sha=""
     found_names=()
     found_refspecs=()
     if [ ${#commit_tags[@]} -gt 0 ]; then
       # grep streams the history, so even a long one is never held in memory.
       # rev-list starts from HEAD, so the first tag found is the nearest one.
       while read -r sha; do
+        found_sha="${found_sha:-"${sha}"}"
         read -r -a names <<<"${commit_tags["${sha}"]}"
         for name in "${names[@]}"; do
           found_names+=("${name}")
@@ -266,10 +283,13 @@ git_deepen_to_tag() {
       done < <(git rev-list HEAD | grep -F -x -f <(printf "%s\n" "${!commit_tags[@]}"))
     fi
     if [ ${#found_refspecs[@]} -gt 0 ]; then
-      git fetch --no-tags "${remote}" "${found_refspecs[@]}"
-      printf "%s\n" "- found tag: ${found_names[0]}"
-      printf "%s\n" ""
-      return 0
+      if ! _git_deepen_cut_since "${found_sha}"; then
+        git fetch --no-tags "${remote}" "${found_refspecs[@]}"
+        printf "%s\n" "- found tag: ${found_names[0]}"
+        printf "%s\n" ""
+        return 0
+      fi
+      printf "%s\n" "- found tag ${found_names[0]}, but some commits since it are not fetched yet"
     fi
     if [ "$(git rev-parse --is-shallow-repository)" != "true" ]; then
       printf "${YELLOW}%s${NC}\n" "- no matching tag in the history of HEAD"
@@ -641,7 +661,7 @@ EOF
   echo "${fetch_repo_script}"
 }
 # source "${SHELL_GR_DIR}/lib/git_checkout_advanced.bash" # git_checkout_advanced # END
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.0/lib/git_lfs.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/git_lfs.bash
 # source "${SHELL_GR_DIR}/lib/git_lfs.bash" # setup_git_lfs # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
@@ -686,7 +706,7 @@ setup_git_lfs() {
   printf "%s\n" ""
 }
 # source "${SHELL_GR_DIR}/lib/git_lfs.bash" # setup_git_lfs # END
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.0/lib/normalize.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/normalize.bash
 # source "${SHELL_GR_DIR}/lib/normalize.bash" # GR_NORMALIZE__normalize # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2024. All rights reserved.
@@ -803,7 +823,7 @@ GR_NORMALIZE__normalize() {
   GR_NORMALIZE__recover_builtin_cd
 }
 # source "${SHELL_GR_DIR}/lib/normalize.bash" # GR_NORMALIZE__normalize # END
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.0/lib/ssh.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/ssh.bash
 # source "${SHELL_GR_DIR}/lib/ssh.bash" # setup_ssh # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
