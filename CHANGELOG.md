@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
 - Read the URL of the repo that triggered the pipeline from `CUSTOM_CIRCLE_REPOSITORY_URL` when it is set,
   for pipelines where CircleCI leaves `CIRCLE_REPOSITORY_URL` empty, e.g. one from a Codeberg repo of a standalone
   organization
@@ -13,4 +15,5 @@
   - fails the SSH validation only when `ssh` itself fails, and reports its real exit code
   - keeps the GitHub token out of the printed repo URL
 
-[Unreleased]: https://github.com/rynkowsg/checkout-orb/compare/v0.5.1..main
+[Unreleased]: https://github.com/rynkowsg/checkout-orb/compare/v0.6.0..main
+[0.6.0]: https://github.com/rynkowsg/checkout-orb/compare/v0.5.1..v0.6.0
