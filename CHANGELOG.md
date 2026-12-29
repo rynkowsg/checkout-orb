@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Validate the SSH identity against the host of the repo URL, e.g. `codeberg.org`, instead of GitHub only
 - List only the names of env vars in debug mode, so their values, secrets included, stay out of the log
 - Log whether `CHECKOUT_KEY`, `SSH_PRIVATE_KEY_B64` and `GITHUB_TOKEN` are set instead of printing their values
 - Update shell-gr to 0.10.0, which:

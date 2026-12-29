@@ -30,6 +30,8 @@ fi
 source "${SHELL_GR_DIR}/lib/color.bash"
 # shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/circleci.bash
 source "${SHELL_GR_DIR}/lib/circleci.bash" # fix_home_in_old_images, print_common_debug_info
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git.bash
+source "${SHELL_GR_DIR}/lib/git.bash" # git_url_ssh_host
 # shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git_checkout_advanced.bash
 source "${SHELL_GR_DIR}/lib/git_checkout_advanced.bash" # git_checkout_advanced
 # shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git_lfs.bash
@@ -221,6 +223,7 @@ main() {
     GR_SSH__SSH_PRIVATE_KEY_PATH="${SSH_PRIVATE_KEY_PATH}" \
     GR_SSH__SSH_PUBLIC_KEY_B64="${SSH_PUBLIC_KEY_B64}" \
     GR_SSH__SSH_PUBLIC_KEY_PATH="${SSH_PUBLIC_KEY_PATH}" \
+    GR_SSH__VALIDATE_HOST="$(git_url_ssh_host "${REPO_URL}")" \
     setup_ssh
 
   GR_GITCO__DEBUG="${DEBUG}" \

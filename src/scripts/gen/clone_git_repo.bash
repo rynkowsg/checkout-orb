@@ -103,25 +103,8 @@ print_common_debug_info() {
   printf "%s\n" ""
 }
 # source "${SHELL_GR_DIR}/lib/circleci.bash" # fix_home_in_old_images, print_common_debug_info # END
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git_checkout_advanced.bash
-# source "${SHELL_GR_DIR}/lib/git_checkout_advanced.bash" # git_checkout_advanced # BEGIN
-#!/usr/bin/env bash
-# Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
-# License: MIT License
-
-# Path Initialization
-if [ -n "${SHELL_GR_DIR:-}" ]; then
-  _SHELL_GR_DIR="${SHELL_GR_DIR}"
-elif [ -z "${_SHELL_GR_DIR:-}" ]; then
-  _SCRIPT_PATH_1="${BASH_SOURCE[0]:-$0}"
-  _SCRIPT_PATH="$([[ ! "${_SCRIPT_PATH_1}" =~ /bash$ ]] && readlink -f "${_SCRIPT_PATH_1}" || exit 1)"
-  _SCRIPT_DIR="$(cd "$(dirname "${_SCRIPT_PATH}")" && pwd -P || exit 1)"
-  _ROOT_DIR="$(cd "${_SCRIPT_DIR}/.." && pwd -P || exit 1)"
-  _SHELL_GR_DIR="${_ROOT_DIR}"
-fi
-# Library Sourcing
-# source "${_SHELL_GR_DIR}/lib/color.bash"      # GREEN, NC, RED, YELLOW # SKIPPED
-# source "${_SHELL_GR_DIR}/lib/git.bash"        # is_git_repository_root_dir # BEGIN
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git.bash
+# source "${SHELL_GR_DIR}/lib/git.bash" # git_url_ssh_host # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
 # License: MIT License
@@ -162,7 +145,26 @@ git_url_ssh_host() {
       ;;
   esac
 }
-# source "${_SHELL_GR_DIR}/lib/git.bash"        # is_git_repository_root_dir # END
+# source "${SHELL_GR_DIR}/lib/git.bash" # git_url_ssh_host # END
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git_checkout_advanced.bash
+# source "${SHELL_GR_DIR}/lib/git_checkout_advanced.bash" # git_checkout_advanced # BEGIN
+#!/usr/bin/env bash
+# Copyright (c) 2024-2026 Greg Rynkowski. All rights reserved.
+# License: MIT License
+
+# Path Initialization
+if [ -n "${SHELL_GR_DIR:-}" ]; then
+  _SHELL_GR_DIR="${SHELL_GR_DIR}"
+elif [ -z "${_SHELL_GR_DIR:-}" ]; then
+  _SCRIPT_PATH_1="${BASH_SOURCE[0]:-$0}"
+  _SCRIPT_PATH="$([[ ! "${_SCRIPT_PATH_1}" =~ /bash$ ]] && readlink -f "${_SCRIPT_PATH_1}" || exit 1)"
+  _SCRIPT_DIR="$(cd "$(dirname "${_SCRIPT_PATH}")" && pwd -P || exit 1)"
+  _ROOT_DIR="$(cd "${_SCRIPT_DIR}/.." && pwd -P || exit 1)"
+  _SHELL_GR_DIR="${_ROOT_DIR}"
+fi
+# Library Sourcing
+# source "${_SHELL_GR_DIR}/lib/color.bash"      # GREEN, NC, RED, YELLOW # SKIPPED
+# source "${_SHELL_GR_DIR}/lib/git.bash"        # is_git_repository_root_dir # SKIPPED
 # source "${_SHELL_GR_DIR}/lib/git_deepen.bash" # git_deepen_to_branch, git_deepen_to_tag # BEGIN
 #!/usr/bin/env bash
 # Copyright (c) 2026 Greg Rynkowski. All rights reserved.
@@ -1241,6 +1243,7 @@ main() {
     GR_SSH__SSH_PRIVATE_KEY_PATH="${SSH_PRIVATE_KEY_PATH}" \
     GR_SSH__SSH_PUBLIC_KEY_B64="${SSH_PUBLIC_KEY_B64}" \
     GR_SSH__SSH_PUBLIC_KEY_PATH="${SSH_PUBLIC_KEY_PATH}" \
+    GR_SSH__VALIDATE_HOST="$(git_url_ssh_host "${REPO_URL}")" \
     setup_ssh
 
   GR_GITCO__DEBUG="${DEBUG}" \
