@@ -34,6 +34,8 @@ source "${SHELL_GR_DIR}/lib/circleci.bash" # fix_home_in_old_images, print_commo
 source "${SHELL_GR_DIR}/lib/git_checkout_advanced.bash" # git_checkout_advanced
 # shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git_lfs.bash
 source "${SHELL_GR_DIR}/lib/git_lfs.bash" # setup_git_lfs
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/mask.bash
+source "${SHELL_GR_DIR}/lib/mask.bash" # mask_presence
 # shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/normalize.bash
 source "${SHELL_GR_DIR}/lib/normalize.bash" # GR_NORMALIZE__normalize
 # shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/ssh.bash
@@ -107,10 +109,10 @@ init_input_vars_ssh() {
   #SSH_PUBLIC_KEY_B64 - SSH public key encoded in Base64 (optional), provided by context
 
   printf "${GREEN}%s${NC}\n" "SSH variables:"
-  printf "%s\n" "- CHECKOUT_KEY=${CHECKOUT_KEY}"
+  printf "%s\n" "- CHECKOUT_KEY=$(mask_presence "${CHECKOUT_KEY}")"
   printf "%s\n" "- CHECKOUT_KEY_PUBLIC=${CHECKOUT_KEY_PUBLIC}"
   printf "%s\n" "- SSH_CONFIG_DIR=${SSH_CONFIG_DIR}"
-  printf "%s\n" "- SSH_PRIVATE_KEY_B64=${SSH_PRIVATE_KEY_B64}"
+  printf "%s\n" "- SSH_PRIVATE_KEY_B64=$(mask_presence "${SSH_PRIVATE_KEY_B64}")"
   printf "%s\n" "- SSH_PRIVATE_KEY_PATH=${SSH_PRIVATE_KEY_PATH}"
   printf "%s\n" "- SSH_PUBLIC_KEY_B64=${SSH_PUBLIC_KEY_B64}"
   printf "%s\n" "- SSH_PUBLIC_KEY_PATH=${SSH_PUBLIC_KEY_PATH}"
@@ -177,7 +179,7 @@ init_input_vars_checkout() {
   printf "%s\n" "- DEST_DIR=${DEST_DIR}"
   printf "%s\n" "- ENABLED_LFS=${ENABLED_LFS}"
   printf "%s\n" "- ENABLED_SUBMODULES=${ENABLED_SUBMODULES}"
-  printf "%s\n" "- GITHUB_TOKEN=${GITHUB_TOKEN}"
+  printf "%s\n" "- GITHUB_TOKEN=$(mask_presence "${GITHUB_TOKEN}")"
   printf "%s\n" "- REMOTE_NAME=${REMOTE_NAME}"
   printf "%s\n" "- REPO_BRANCH=${REPO_BRANCH}"
   printf "%s\n" "- REPO_SHA1=${REPO_SHA1}"
