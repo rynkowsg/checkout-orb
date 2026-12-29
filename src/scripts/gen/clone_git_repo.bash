@@ -1077,8 +1077,9 @@ EOF
 # - CHECKOUT_KEY - private key
 # - CHECKOUT_KEY_PUBLIC - public key
 # - CIRCLE_BRANCH - branch specified by CircleCI
-# - CIRCLE_REPOSITORY_URL
+# - CIRCLE_REPOSITORY_URL - unless CUSTOM_CIRCLE_REPOSITORY_URL is set
 # - CIRCLE_SHA1 - SHA specified by CircleCI
+# - CUSTOM_CIRCLE_REPOSITORY_URL - takes precedence over CIRCLE_REPOSITORY_URL, which CircleCI may leave empty
 # - CIRCLE_TAG - tag specified by CircleCI
 # - CIRCLE_WORKING_DIRECTORY - working directory
 #
@@ -1143,14 +1144,19 @@ init_input_vars_ssh() {
 }
 
 init_input_vars_checkout() {
+  # TRIGGER_REPO_URL - URL of the repo that triggered the pipeline.
+  # CircleCI leaves CIRCLE_REPOSITORY_URL empty in some pipelines, e.g. one from a Codeberg repo of a standalone
+  # organization. CUSTOM_CIRCLE_REPOSITORY_URL, e.g. a project env var, gives the URL then, and when it is set it
+  # takes precedence over CIRCLE_REPOSITORY_URL.
+  TRIGGER_REPO_URL=${CUSTOM_CIRCLE_REPOSITORY_URL:-${CIRCLE_REPOSITORY_URL:-}}
   # repo coordinates, if not specified takes coordinates from CircleCI variables
-  REPO_URL=${PARAM_REPO_URL:-${REPO_URL:-${CIRCLE_REPOSITORY_URL:-}}}
+  REPO_URL=${PARAM_REPO_URL:-${REPO_URL:-${TRIGGER_REPO_URL}}}
   # If run from CircleCI, variables CIRCLE_REPOSITORY_URL and CIRCLE_SHA1 is
   # always provided, while CIRCLE_TAG and CIRCLE_BRANCH are depend on whether
   # the build is triggered by a tag or a branch, respectively..
 
-  if [ "${REPO_URL}" == "${CIRCLE_REPOSITORY_URL}" ]; then
-    # if REPO_URL & CIRCLE_REPOSITORY_URL are same, we clone the repo triggering the CI.
+  if [ "${REPO_URL}" == "${TRIGGER_REPO_URL}" ]; then
+    # if REPO_URL & TRIGGER_REPO_URL are same, we clone the repo triggering the CI.
     REPO_BRANCH=${PARAM_REPO_BRANCH:-${REPO_BRANCH:-${CIRCLE_BRANCH:-}}}
     REPO_TAG=${PARAM_REPO_TAG:-${REPO_TAG:-${CIRCLE_TAG:-}}}
     REPO_SHA1=${PARAM_REPO_SHA1:-${REPO_SHA1:-${CIRCLE_SHA1:-}}}
@@ -1208,6 +1214,7 @@ init_input_vars_checkout() {
   printf "%s\n" "- REPO_SHA1=${REPO_SHA1}"
   printf "%s\n" "- REPO_TAG=${REPO_TAG}"
   printf "%s\n" "- REPO_URL=${REPO_URL}"
+  printf "%s\n" "- TRIGGER_REPO_URL=${TRIGGER_REPO_URL}"
   printf "%s\n" ""
 
   if [ -z "${REPO_BRANCH}" ] && [ -z "${REPO_TAG}" ]; then
