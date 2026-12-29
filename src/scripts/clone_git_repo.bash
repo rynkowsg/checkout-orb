@@ -23,20 +23,24 @@ if [ -z "${SHELL_GR_DIR:-}" ]; then
   SCRIPT_PATH="$([[ ! "${SCRIPT_PATH_1}" =~ /bash$ ]] && readlink -f "${SCRIPT_PATH_1}" || echo "")"
   SCRIPT_DIR="$([ -n "${SCRIPT_PATH}" ] && (cd "$(dirname "${SCRIPT_PATH}")" && pwd -P) || echo "")"
   ROOT_DIR="$([ -n "${SCRIPT_DIR}" ] && (cd "${SCRIPT_DIR}/../.." && pwd -P) || echo "/tmp")"
-  SHELL_GR_DIR="${ROOT_DIR}/.github_deps/rynkowsg/shell-gr@v0.9.1"
+  SHELL_GR_DIR="${ROOT_DIR}/.github_deps/rynkowsg/shell-gr@v0.10.0"
 fi
 # Library Sourcing
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/color.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/color.bash
 source "${SHELL_GR_DIR}/lib/color.bash"
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/circleci.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/circleci.bash
 source "${SHELL_GR_DIR}/lib/circleci.bash" # fix_home_in_old_images, print_common_debug_info
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/git_checkout_advanced.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git.bash
+source "${SHELL_GR_DIR}/lib/git.bash" # git_url_ssh_host
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git_checkout_advanced.bash
 source "${SHELL_GR_DIR}/lib/git_checkout_advanced.bash" # git_checkout_advanced
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/git_lfs.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/git_lfs.bash
 source "${SHELL_GR_DIR}/lib/git_lfs.bash" # setup_git_lfs
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/normalize.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/mask.bash
+source "${SHELL_GR_DIR}/lib/mask.bash" # mask_presence
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/normalize.bash
 source "${SHELL_GR_DIR}/lib/normalize.bash" # GR_NORMALIZE__normalize
-# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.9.1/lib/ssh.bash
+# shellcheck source=.github_deps/rynkowsg/shell-gr@v0.10.0/lib/ssh.bash
 source "${SHELL_GR_DIR}/lib/ssh.bash" # setup_ssh
 
 #################################################
@@ -53,8 +57,9 @@ source "${SHELL_GR_DIR}/lib/ssh.bash" # setup_ssh
 # - CHECKOUT_KEY - private key
 # - CHECKOUT_KEY_PUBLIC - public key
 # - CIRCLE_BRANCH - branch specified by CircleCI
-# - CIRCLE_REPOSITORY_URL
+# - CIRCLE_REPOSITORY_URL - unless CUSTOM_CIRCLE_REPOSITORY_URL is set
 # - CIRCLE_SHA1 - SHA specified by CircleCI
+# - CUSTOM_CIRCLE_REPOSITORY_URL - takes precedence over CIRCLE_REPOSITORY_URL, which CircleCI may leave empty
 # - CIRCLE_TAG - tag specified by CircleCI
 # - CIRCLE_WORKING_DIRECTORY - working directory
 #
@@ -80,7 +85,8 @@ init_input_vars_debug() {
 
   if [ "${DEBUG}" = 1 ]; then
     set -x
-    printenv | sort
+    # Names only. The values include secrets like CHECKOUT_KEY and GITHUB_TOKEN.
+    compgen -e | sort
     printf "%s\n" ""
   fi
   if [ "${DEBUG_SSH}" = 1 ]; then
@@ -107,10 +113,10 @@ init_input_vars_ssh() {
   #SSH_PUBLIC_KEY_B64 - SSH public key encoded in Base64 (optional), provided by context
 
   printf "${GREEN}%s${NC}\n" "SSH variables:"
-  printf "%s\n" "- CHECKOUT_KEY=${CHECKOUT_KEY}"
+  printf "%s\n" "- CHECKOUT_KEY=$(mask_presence "${CHECKOUT_KEY}")"
   printf "%s\n" "- CHECKOUT_KEY_PUBLIC=${CHECKOUT_KEY_PUBLIC}"
   printf "%s\n" "- SSH_CONFIG_DIR=${SSH_CONFIG_DIR}"
-  printf "%s\n" "- SSH_PRIVATE_KEY_B64=${SSH_PRIVATE_KEY_B64}"
+  printf "%s\n" "- SSH_PRIVATE_KEY_B64=$(mask_presence "${SSH_PRIVATE_KEY_B64}")"
   printf "%s\n" "- SSH_PRIVATE_KEY_PATH=${SSH_PRIVATE_KEY_PATH}"
   printf "%s\n" "- SSH_PUBLIC_KEY_B64=${SSH_PUBLIC_KEY_B64}"
   printf "%s\n" "- SSH_PUBLIC_KEY_PATH=${SSH_PUBLIC_KEY_PATH}"
@@ -118,14 +124,19 @@ init_input_vars_ssh() {
 }
 
 init_input_vars_checkout() {
+  # TRIGGER_REPO_URL - URL of the repo that triggered the pipeline.
+  # CircleCI leaves CIRCLE_REPOSITORY_URL empty in some pipelines, e.g. one from a Codeberg repo of a standalone
+  # organization. CUSTOM_CIRCLE_REPOSITORY_URL, e.g. a project env var, gives the URL then, and when it is set it
+  # takes precedence over CIRCLE_REPOSITORY_URL.
+  TRIGGER_REPO_URL=${CUSTOM_CIRCLE_REPOSITORY_URL:-${CIRCLE_REPOSITORY_URL:-}}
   # repo coordinates, if not specified takes coordinates from CircleCI variables
-  REPO_URL=${PARAM_REPO_URL:-${REPO_URL:-${CIRCLE_REPOSITORY_URL:-}}}
+  REPO_URL=${PARAM_REPO_URL:-${REPO_URL:-${TRIGGER_REPO_URL}}}
   # If run from CircleCI, variables CIRCLE_REPOSITORY_URL and CIRCLE_SHA1 is
   # always provided, while CIRCLE_TAG and CIRCLE_BRANCH are depend on whether
   # the build is triggered by a tag or a branch, respectively..
 
-  if [ "${REPO_URL}" == "${CIRCLE_REPOSITORY_URL}" ]; then
-    # if REPO_URL & CIRCLE_REPOSITORY_URL are same, we clone the repo triggering the CI.
+  if [ "${REPO_URL}" == "${TRIGGER_REPO_URL}" ]; then
+    # if REPO_URL & TRIGGER_REPO_URL are same, we clone the repo triggering the CI.
     REPO_BRANCH=${PARAM_REPO_BRANCH:-${REPO_BRANCH:-${CIRCLE_BRANCH:-}}}
     REPO_TAG=${PARAM_REPO_TAG:-${REPO_TAG:-${CIRCLE_TAG:-}}}
     REPO_SHA1=${PARAM_REPO_SHA1:-${REPO_SHA1:-${CIRCLE_SHA1:-}}}
@@ -177,12 +188,13 @@ init_input_vars_checkout() {
   printf "%s\n" "- DEST_DIR=${DEST_DIR}"
   printf "%s\n" "- ENABLED_LFS=${ENABLED_LFS}"
   printf "%s\n" "- ENABLED_SUBMODULES=${ENABLED_SUBMODULES}"
-  printf "%s\n" "- GITHUB_TOKEN=${GITHUB_TOKEN}"
+  printf "%s\n" "- GITHUB_TOKEN=$(mask_presence "${GITHUB_TOKEN}")"
   printf "%s\n" "- REMOTE_NAME=${REMOTE_NAME}"
   printf "%s\n" "- REPO_BRANCH=${REPO_BRANCH}"
   printf "%s\n" "- REPO_SHA1=${REPO_SHA1}"
   printf "%s\n" "- REPO_TAG=${REPO_TAG}"
   printf "%s\n" "- REPO_URL=${REPO_URL}"
+  printf "%s\n" "- TRIGGER_REPO_URL=${TRIGGER_REPO_URL}"
   printf "%s\n" ""
 
   if [ -z "${REPO_BRANCH}" ] && [ -z "${REPO_TAG}" ]; then
@@ -218,6 +230,7 @@ main() {
     GR_SSH__SSH_PRIVATE_KEY_PATH="${SSH_PRIVATE_KEY_PATH}" \
     GR_SSH__SSH_PUBLIC_KEY_B64="${SSH_PUBLIC_KEY_B64}" \
     GR_SSH__SSH_PUBLIC_KEY_PATH="${SSH_PUBLIC_KEY_PATH}" \
+    GR_SSH__VALIDATE_HOST="$(git_url_ssh_host "${REPO_URL}")" \
     setup_ssh
 
   GR_GITCO__DEBUG="${DEBUG}" \
