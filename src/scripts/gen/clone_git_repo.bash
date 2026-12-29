@@ -1102,7 +1102,8 @@ init_input_vars_debug() {
 
   if [ "${DEBUG}" = 1 ]; then
     set -x
-    printenv | sort
+    # Names only. The values include secrets like CHECKOUT_KEY and GITHUB_TOKEN.
+    compgen -e | sort
     printf "%s\n" ""
   fi
   if [ "${DEBUG_SSH}" = 1 ]; then
