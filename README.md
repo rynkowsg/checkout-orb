@@ -141,6 +141,7 @@ I welcome [issues][gh-issues] to and [pull requests][gh-pulls] against this repo
 
 ## More
 
+- [debugging](./docs/debugging.md)
 - [troubleshooting](./docs/troubleshooting.md)
 - [testing](./docs/testing.md)
 - [todo](./docs/todo.md)

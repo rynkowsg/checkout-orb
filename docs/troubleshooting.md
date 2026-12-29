@@ -149,3 +149,56 @@ fatal: unable to access 'https://github.com/rynkowsg/test-clone-repo-l2.git/': F
 It is not entirely clear to me why I occasionally see these timeouts.
 The orb supports github token, so if GITHUB_TOKEN is specified it is used with HTTPS requests
 but from my observations it doesn't help much.
+
+## Clone from Codeberg fails: `CIRCLE_REPOSITORY_URL` is empty
+
+Seen in a pipeline of a standalone CircleCI organization connected to Codeberg (Forgejo). Codeberg works through
+CircleCI's own integration with it, and CircleCI fetches the repo over HTTPS. Such a project also has no checkout key
+by default, unlike a GitHub OAuth project. An SSH key has to be added before the orb can clone over SSH.
+
+CircleCI leaves `CIRCLE_REPOSITORY_URL` empty there, so the orb has no URL to clone. The orb's `Checkout vars:` show an
+empty `REPO_URL` and `TRIGGER_REPO_URL`, and the clone fails. The rest of the coordinates are filled in. A step that
+prints them (see [debugging](./debugging.md)) gave:
+
+| Source                    | Value                                                     |
+|---------------------------|-----------------------------------------------------------|
+| `pipeline.git.repo_url`   | `https://codeberg.org/<owner>/<repo>`                     |
+| `pipeline.git.revision`   | SHA of the commit, same as `CIRCLE_SHA1`                  |
+| `pipeline.git.branch`     | `main`, same as `CIRCLE_BRANCH`                           |
+| `CIRCLE_REPOSITORY_URL`   | empty                                                     |
+| `CIRCLE_PROJECT_USERNAME` | name of the CircleCI organization, not the Codeberg owner |
+
+Setting `CIRCLE_REPOSITORY_URL` as a project env var does not help. The `Preparing environment variables` step lists
+it masked, but CircleCI sets the built-in variables after the project ones, and the job sees it empty again.
+
+There are two ways around it.
+
+### Set `CUSTOM_CIRCLE_REPOSITORY_URL`
+
+Since 0.6.0 the orb takes the URL of the triggering repo from `CUSTOM_CIRCLE_REPOSITORY_URL` when it is set. Set it as
+a project env var:
+
+- `git@codeberg.org:<owner>/<repo>.git` clones over SSH with `CHECKOUT_KEY` or `SSH_PRIVATE_KEY_B64`. CircleCI gives
+  no key here, so set the private key yourself, e.g. as a project env var. The public key has to be a deploy key of
+  the repo on Codeberg (read-only is enough). The orb validates the key against `codeberg.org`
+  and has its host keys in `known_hosts`.
+- `https://codeberg.org/<owner>/<repo>.git` clones over HTTPS without a key. It works for a public repo only.
+
+Branch, tag and SHA still come from `CIRCLE_BRANCH`, `CIRCLE_TAG` and `CIRCLE_SHA1`.
+
+The value is masked as `********` in the log, also in the orb's `Checkout vars:`. It has to be set in every project
+that needs it, and while it is set it takes precedence over `CIRCLE_REPOSITORY_URL`, also once CircleCI fills that one.
+
+### Use the built-in `checkout`
+
+The built-in step clones through CircleCI's own integration with Codeberg. It needs no URL in env vars and no SSH key.
+
+```yaml
+steps:
+  - checkout:
+      method: blobless
+```
+
+`method: blobless` fetches the history without file contents, which comes close to a shallow clone. The built-in step
+has no `depth`, LFS or submodule options, and only `path` for the destination. When those are needed, use this orb with
+`CUSTOM_CIRCLE_REPOSITORY_URL`.
